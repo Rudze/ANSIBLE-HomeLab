@@ -1,0 +1,6 @@
+.DS_Store
+*.retry
+.vault_pass*
+*.jar
+*.tar.gz
+*.zip

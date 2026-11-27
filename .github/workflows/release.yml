@@ -1,0 +1,40 @@
+name: Release
+
+# À chaque push sur main, semantic-release lit les messages de commit (feat:, fix:…),
+# calcule la prochaine version, met à jour CHANGELOG.md, crée le tag et publie une release GitHub.
+# Config : .releaserc.json
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write       # créer le tag, la release et le commit du CHANGELOG
+  issues: write         # commenter les issues liées à une release
+  pull-requests: write  # commenter les PR liées à une release
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # semantic-release a besoin de tout l'historique et des tags
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: semantic-release
+        run: >
+          npx --yes
+          -p semantic-release@25
+          -p @semantic-release/changelog@6
+          -p @semantic-release/git@10
+          -p conventional-changelog-conventionalcommits@8
+          semantic-release
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
