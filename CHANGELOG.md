@@ -1,3 +1,9 @@
+## [1.0.4](https://github.com/Rudze/ANSIBLE-HomeLab/compare/v1.0.3...v1.0.4) (2026-11-27)
+
+### Bug Fixes
+
+* refonte du README et ajout de la bannière ([2c14c2d](https://github.com/Rudze/ANSIBLE-HomeLab/commit/2c14c2d5d83fe12d0d2758c97462e0f4cac41e10))
+
 ## [1.0.3](https://github.com/Rudze/ANSIBLE-HomeLab/compare/v1.0.2...v1.0.3) (2026-11-27)
 
 ### Bug Fixes
