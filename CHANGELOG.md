@@ -1,3 +1,9 @@
+## [1.0.1](https://github.com/Rudze/ANSIBLE-HomeLab/compare/v1.0.0...v1.0.1) (2026-11-27)
+
+### Bug Fixes
+
+* Basic packages ([8975b8c](https://github.com/Rudze/ANSIBLE-HomeLab/commit/8975b8ca5cd5cec031aa5c886d941fdfa4b55c4a))
+
 ## 1.0.0 (2026-11-27)
 
 ### Features
