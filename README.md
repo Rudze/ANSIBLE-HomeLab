@@ -1,20 +1,22 @@
 <h2 align="center">
-  Ansible HomeLab
+  ANSIBLE HomeLab
 </h2>
 
 ---
 
 <div align="center">
-  <img alt="Ansible" src="https://upload.wikimedia.org/wikipedia/commons/2/24/Ansible_logo.svg" width="120" />
+  <img alt="ansible-playbook run on the home server" src="./assets_readme/images/background.png" />
 </div>
 
 <br/>
 
 <div align="center">
 
-[![forthebadge](https://forthebadge.com/images/badges/built-with-love.svg)](https://forthebadge.com) &nbsp;
-[![Ansible](https://img.shields.io/badge/Ansible-EE0000?style=for-the-badge&logo=ansible&logoColor=white)](https://www.ansible.com) &nbsp;
-[![Debian](https://img.shields.io/badge/Debian_13-A81D33?style=for-the-badge&logo=debian&logoColor=white)](https://www.debian.org)
+<a href="https://forthebadge.com"><img alt="forthebadge" src="https://forthebadge.com/badges/built-with-love.svg" height="35" /></a> &nbsp;
+<a href="https://www.ansible.com"><img alt="Ansible" src="https://img.shields.io/badge/Ansible-EE0000?style=for-the-badge&logo=ansible&logoColor=white" height="35" /></a> &nbsp;
+<a href="https://www.debian.org"><img alt="Debian" src="https://img.shields.io/badge/Debian_13-A81D33?style=for-the-badge&logo=debian&logoColor=white" height="35" /></a> &nbsp;
+<a href="https://neoforged.net"><img alt="Minecraft NeoForge" src="https://img.shields.io/badge/NeoForge_1.21.1-62B47A?style=for-the-badge&logo=minecraft&logoColor=white" height="35" /></a> &nbsp;
+<a href="https://7daystodie.com"><img alt="7 Days to Die" src="https://img.shields.io/badge/7_Days_to_Die-1B2838?style=for-the-badge&logo=steam&logoColor=white" height="35" /></a>
 
 </div>
 
@@ -22,36 +24,38 @@
 
 ## About the Project
 
-This project describes my **home server as code** with **Ansible**. Every service (packages, users, configuration, systemd units) is declared in roles, so the server can be **rebuilt from scratch with a single command**.
+This project describes my **home server as code** with **Ansible**: every service is declared in a role, so the server can be **rebuilt from scratch with a single command**.
 
-Ansible runs **from my Mac** over SSH: nothing has to be installed on the server except SSH and Python, which Debian already ships.
+The main goal is to host my **game servers** (Minecraft NeoForge and 7 Days to Die) at home and decommission my old VPS.
 
-The first goal is to migrate the **Minecraft NeoForge server** from an OVH VPS to the home server, then decommission the VPS.
+Ansible runs **from my Mac** over SSH and only prepares the **environment and tools**: game data (worlds, mods, saves) is imported by hand and never touched by Ansible.
 
 ---
 
 ## Features
 
-* ✅ **Common base** for every server: essential packages, timezone, `fail2ban`, automatic security updates
-* ✅ **Ready-to-use Minecraft NeoForge 1.21.1 environment**: Java, dedicated user, folders, NeoForge runtime and **systemd** service (no Docker)
-* ✅ **`mc` management tool**: start, stop, logs, console commands, world backups
-* ✅ **Server console** through a FIFO socket, without `screen` or `tmux`
+* ✅ **Common base** for every server: essential packages, timezone, `fail2ban`, automatic security updates, static IP on the home network
+* ✅ **Minecraft NeoForge 1.21.1** environment: Java 21, dedicated user, NeoForge runtime and **systemd** service
+* ✅ **7 Days to Die** dedicated server installed and updated through **SteamCMD**
+* ✅ **Management tools** on the server: `mc` and `7dtd` (start, stop, logs, backups, console, updates)
+* ✅ **Game servers start only on demand**: no automatic start at boot
+* ✅ **Safe restarts**: a server restarts only if it is already running and its configuration changed
 * ✅ **Idempotent** playbooks: a second run reports `changed=0`
-* ✅ **Safe restarts**: the server restarts only if it is already running and something changed
-* ✅ **Server data stays yours**: world, mods and configs are imported by hand, Ansible never touches them
+* ✅ **Game data stays yours**: worlds, mods and saves are never overwritten
 
 ---
 
 ## Project Structure
 
 ```text
-Ansible-HomeLab/
-├── ansible.cfg
+ANSIBLE-HomeLab/
+├── ansible.cfg            # Inventory and roles paths
 ├── inventories/prod/      # Servers, groups and their variables
-├── playbooks/             # site.yml, common.yml, minecraft.yml
+├── playbooks/             # site.yml (everything), common.yml, minecraft.yml, seven_days.yml
 └── roles/
-    ├── common/            # Base packages and timezone
-    └── minecraft/         # Java, NeoForge runtime, systemd units, mc tool
+    ├── common/            # Base packages, timezone, static IP
+    ├── minecraft/         # Java, NeoForge, systemd units, mc tool
+    └── seven_days/        # SteamCMD, 7 Days to Die server, systemd unit, 7dtd tool
 ```
 
 ---
@@ -60,25 +64,27 @@ Ansible-HomeLab/
 
 ### Requirements
 
-* **Ansible** on the control machine
+* **Ansible** and **ansible-lint** on the control machine
 * **Key-based SSH access** to the server
 * A **Debian 13** server with a `sudo` user
 
-### Deploy
+### Setup
 
 ```bash
-git clone https://github.com/Rudze/Ansible-HomeLab
-cd Ansible-HomeLab
+git clone https://github.com/Rudze/ANSIBLE-HomeLab
+cd ANSIBLE-HomeLab
 ansible-playbook playbooks/site.yml --check --diff   # dry run
 ansible-playbook playbooks/site.yml                  # deploy
 ```
+
+Then import the game data by hand and start a server with `mc start` or `7dtd start`.
 
 ---
 
 ## Roadmap
 
 * 🔥 Firewall (`ufw`) in the common role
-* 💾 Nightly world backups with a systemd timer
+* 💾 Nightly game backups with a systemd timer
 * 🔐 Secrets stored in Ansible Vault
 * 🌐 `haproxy` role
 
