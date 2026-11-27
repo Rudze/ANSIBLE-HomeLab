@@ -33,11 +33,12 @@ The first goal is to migrate the **Minecraft NeoForge server** from an OVH VPS t
 ## Features
 
 * ✅ **Common base** for every server: essential packages, timezone, `fail2ban`, automatic security updates
-* ✅ **Minecraft NeoForge 1.21.1** server running as a **systemd** service (no Docker)
+* ✅ **Ready-to-use Minecraft NeoForge 1.21.1 environment**: Java, dedicated user, folders, NeoForge runtime and **systemd** service (no Docker)
+* ✅ **`mc` management tool**: start, stop, logs, console commands, world backups
 * ✅ **Server console** through a FIFO socket, without `screen` or `tmux`
 * ✅ **Idempotent** playbooks: a second run reports `changed=0`
-* ✅ **Single restart** only when something actually changed
-* ✅ **In-game changes are never overwritten** (whitelist, ops, mod configs)
+* ✅ **Safe restarts**: the server restarts only if it is already running and something changed
+* ✅ **Server data stays yours**: world, mods and configs are imported by hand, Ansible never touches them
 
 ---
 
@@ -50,7 +51,7 @@ Ansible-HomeLab/
 ├── playbooks/             # site.yml, common.yml, minecraft.yml
 └── roles/
     ├── common/            # Base packages and timezone
-    └── minecraft/         # NeoForge, server.properties, systemd units
+    └── minecraft/         # Java, NeoForge runtime, systemd units, mc tool
 ```
 
 ---
@@ -79,7 +80,6 @@ ansible-playbook playbooks/site.yml                  # deploy
 * 🔥 Firewall (`ufw`) in the common role
 * 💾 Nightly world backups with a systemd timer
 * 🔐 Secrets stored in Ansible Vault
-* 📦 Mods downloaded from URLs instead of copied
 * 🌐 `haproxy` role
 
 ---

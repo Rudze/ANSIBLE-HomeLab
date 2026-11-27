@@ -1,0 +1,6 @@
+---
+- name: Base commune de tous les serveurs
+  hosts: all
+  become: true
+  roles:
+    - common

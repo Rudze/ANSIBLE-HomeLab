@@ -1,0 +1,62 @@
+#!/bin/bash
+# {{ ansible_managed }}
+# Outil de gestion du serveur Minecraft.
+set -euo pipefail
+
+SERVICE=minecraft
+MC_USER={{ minecraft_user }}
+DIR={{ minecraft_dir }}
+BACKUPS={{ minecraft_backup_dir }}
+FIFO=/run/minecraft.stdin
+
+usage() {
+  cat <<EOF
+Usage : mc <commande>
+
+  start | stop | restart | status   Gérer le service
+  logs                              Suivre les logs en direct (Ctrl+C pour quitter)
+  cmd <commande>                    Envoyer une commande à la console (ex : mc cmd say Bonjour)
+  backup                            Archiver le monde dans $BACKUPS
+  fix-perms                         Rendre les fichiers à l'utilisateur $MC_USER (après un import)
+EOF
+}
+
+send() {
+  echo "$*" | sudo tee "$FIFO" >/dev/null
+}
+
+case "${1:-}" in
+  start|stop|restart|status)
+    sudo systemctl "$1" "$SERVICE"
+    ;;
+  logs)
+    sudo journalctl -u "$SERVICE" -f
+    ;;
+  cmd)
+    shift
+    [ $# -gt 0 ] || { echo "Usage : mc cmd <commande>"; exit 1; }
+    systemctl is-active -q "$SERVICE" || { echo "Le serveur n'est pas démarré."; exit 1; }
+    send "$*"
+    ;;
+  backup)
+    ts=$(date +%Y%m%d-%H%M%S)
+    dest="$BACKUPS/world-$ts.tar.gz"
+    if systemctl is-active -q "$SERVICE"; then
+      trap 'send save-on' EXIT
+      send save-off
+      send "save-all flush"
+      sleep 10
+    fi
+    sudo tar czf "$dest" -C "$DIR" world
+    sudo chown "$MC_USER:$MC_USER" "$dest"
+    echo "Sauvegarde créée : $dest"
+    ;;
+  fix-perms)
+    sudo chown -R "$MC_USER:$MC_USER" "$DIR"
+    echo "Fichiers de $DIR rendus à $MC_USER."
+    ;;
+  *)
+    usage
+    exit 1
+    ;;
+esac

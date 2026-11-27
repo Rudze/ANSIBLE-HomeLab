@@ -1,0 +1,6 @@
+---
+# try-restart : redémarre le serveur seulement s'il tourne déjà.
+# S'il est arrêté (données pas encore importées), il reste arrêté.
+- name: Restart minecraft
+  ansible.builtin.command: systemctl try-restart minecraft  # noqa: command-instead-of-module (pas de try-restart dans le module systemd)
+  changed_when: true

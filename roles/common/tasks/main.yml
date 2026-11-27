@@ -1,3 +1,4 @@
+---
 - name: Installer les paquets de base
   ansible.builtin.apt:
     name: "{{ common_packages }}"
@@ -8,11 +9,3 @@
 - name: Régler le fuseau horaire
   community.general.timezone:
     name: "{{ common_timezone }}"
-
-playbooks/common.yml
----
-- name: Base commune de tous les serveurs
-  hosts: all
-  become: true
-  roles:
-    - common

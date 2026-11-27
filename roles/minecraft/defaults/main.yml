@@ -1,0 +1,19 @@
+---
+# Utilisateur système qui fait tourner le serveur
+minecraft_user: minecraft
+
+# Dossiers
+minecraft_base: /srv/minecraft
+minecraft_dir: "{{ minecraft_base }}/neoforge"       # le serveur (données importées à la main)
+minecraft_backup_dir: "{{ minecraft_base }}/backups" # archives créées par « mc backup »
+
+# Versions
+minecraft_neoforge_version: "21.1.244"
+minecraft_java_package: openjdk-21-jre-headless
+
+# Mémoire Java
+minecraft_xms: 4G
+minecraft_xmx: 6G
+
+# Acceptation de l'EULA Minecraft (https://aka.ms/MinecraftEULA)
+minecraft_eula: true

@@ -1,0 +1,11 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Console du serveur Minecraft
+PartOf=minecraft.service
+
+[Socket]
+ListenFIFO=/run/minecraft.stdin
+SocketUser={{ minecraft_user }}
+SocketGroup={{ minecraft_user }}
+SocketMode=0660
+RemoveOnStop=true

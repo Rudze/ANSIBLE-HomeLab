@@ -1,0 +1,97 @@
+---
+# Ce rôle prépare l'environnement et les outils du serveur.
+# Il ne touche PAS aux données (monde, mods, config, server.properties, whitelist, ops) :
+# elles sont importées à la main dans {{ minecraft_dir }}.
+
+- name: Installer Java et les dépendances
+  ansible.builtin.apt:
+    name:
+      - "{{ minecraft_java_package }}"
+      - acl   # nécessaire pour become_user
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Créer l'utilisateur système minecraft
+  ansible.builtin.user:
+    name: "{{ minecraft_user }}"
+    home: "{{ minecraft_base }}"
+    create_home: true
+    shell: /usr/sbin/nologin
+    system: true
+
+- name: Créer les dossiers du serveur
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: "{{ minecraft_user }}"
+    group: "{{ minecraft_user }}"
+    mode: "0755"
+  loop:
+    - "{{ minecraft_base }}"
+    - "{{ minecraft_dir }}"
+    - "{{ minecraft_backup_dir }}"
+
+- name: Télécharger l'installeur NeoForge
+  ansible.builtin.get_url:
+    url: "https://maven.neoforged.net/releases/net/neoforged/neoforge/{{ minecraft_neoforge_version }}/neoforge-{{ minecraft_neoforge_version }}-installer.jar"
+    dest: "{{ minecraft_dir }}/neoforge-{{ minecraft_neoforge_version }}-installer.jar"
+    owner: "{{ minecraft_user }}"
+    group: "{{ minecraft_user }}"
+    mode: "0644"
+  ignore_errors: "{{ ansible_check_mode }}"  # 1re installation en --check : les dossiers n'existent pas encore
+
+- name: Installer NeoForge (une seule fois par version)
+  ansible.builtin.command:
+    cmd: "java -jar neoforge-{{ minecraft_neoforge_version }}-installer.jar --installServer"
+    chdir: "{{ minecraft_dir }}"
+    creates: "{{ minecraft_dir }}/libraries/net/neoforged/neoforge/{{ minecraft_neoforge_version }}/unix_args.txt"
+  become: true
+  become_user: "{{ minecraft_user }}"
+  ignore_errors: "{{ ansible_check_mode }}"  # 1re installation en --check : acl et l'utilisateur n'existent pas encore
+
+- name: Accepter l'EULA
+  ansible.builtin.copy:
+    content: "eula={{ minecraft_eula | lower }}\n"
+    dest: "{{ minecraft_dir }}/eula.txt"
+    owner: "{{ minecraft_user }}"
+    group: "{{ minecraft_user }}"
+    mode: "0644"
+  ignore_errors: "{{ ansible_check_mode }}"  # 1re installation en --check : les dossiers n'existent pas encore
+
+- name: Déployer les arguments Java
+  ansible.builtin.template:
+    src: user_jvm_args.txt.j2
+    dest: "{{ minecraft_dir }}/user_jvm_args.txt"
+    owner: "{{ minecraft_user }}"
+    group: "{{ minecraft_user }}"
+    mode: "0644"
+  notify: Restart minecraft
+  ignore_errors: "{{ ansible_check_mode }}"  # 1re installation en --check : les dossiers n'existent pas encore
+
+- name: Déployer les units systemd
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "/etc/systemd/system/{{ item }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - minecraft.service
+    - minecraft.socket
+  notify: Restart minecraft
+
+- name: Activer le service au démarrage (sans le lancer)
+  ansible.builtin.systemd:
+    name: minecraft
+    enabled: true
+    daemon_reload: true
+  ignore_errors: "{{ ansible_check_mode }}"  # 1re installation en --check : les dossiers n'existent pas encore
+
+- name: Installer l'outil de gestion « mc »
+  ansible.builtin.template:
+    src: mc.sh.j2
+    dest: /usr/local/bin/mc
+    owner: root
+    group: root
+    mode: "0755"

@@ -1,0 +1,6 @@
+---
+- name: Base commune
+  ansible.builtin.import_playbook: common.yml
+
+- name: Minecraft
+  ansible.builtin.import_playbook: minecraft.yml

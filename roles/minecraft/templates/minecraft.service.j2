@@ -1,0 +1,28 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Minecraft NeoForge {{ minecraft_neoforge_version }}
+After=network-online.target minecraft.socket
+Wants=network-online.target
+Requires=minecraft.socket
+StartLimitIntervalSec=300
+StartLimitBurst=3
+# Ne démarre pas tant que les données n'ont pas été importées
+ConditionPathExists={{ minecraft_dir }}/server.properties
+
+[Service]
+User={{ minecraft_user }}
+Group={{ minecraft_user }}
+WorkingDirectory={{ minecraft_dir }}
+ExecStart=/usr/bin/java @user_jvm_args.txt @libraries/net/neoforged/neoforge/{{ minecraft_neoforge_version }}/unix_args.txt nogui
+Sockets=minecraft.socket
+StandardInput=socket
+StandardOutput=journal
+StandardError=journal
+Restart=on-failure
+RestartSec=10
+TimeoutStopSec=180
+SuccessExitStatus=143
+LimitNOFILE=100000
+
+[Install]
+WantedBy=multi-user.target
