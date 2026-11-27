@@ -1,3 +1,9 @@
+## [1.0.3](https://github.com/Rudze/ANSIBLE-HomeLab/compare/v1.0.2...v1.0.3) (2026-11-27)
+
+### Bug Fixes
+
+* ajoute le serveur 7 Days to Die, l'IP fixe et coupe le démarrage auto des jeux ([352e806](https://github.com/Rudze/ANSIBLE-HomeLab/commit/352e806d676a0814465525597b23dba6009edae9))
+
 ## [1.0.2](https://github.com/Rudze/ANSIBLE-HomeLab/compare/v1.0.1...v1.0.2) (2026-11-27)
 
 ### Bug Fixes
