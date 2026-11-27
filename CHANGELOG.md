@@ -1,3 +1,9 @@
+## [1.0.2](https://github.com/Rudze/ANSIBLE-HomeLab/compare/v1.0.1...v1.0.2) (2026-11-27)
+
+### Bug Fixes
+
+* corrige le rôle common et ajoute l'environnement Minecraft ([7025be4](https://github.com/Rudze/ANSIBLE-HomeLab/commit/7025be488a9fb10fd1acfeb8ce18a275269ae87f))
+
 ## [1.0.1](https://github.com/Rudze/ANSIBLE-HomeLab/compare/v1.0.0...v1.0.1) (2026-11-27)
 
 ### Bug Fixes
