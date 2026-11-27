@@ -1,0 +1,88 @@
+---
+# Ce rôle installe le jeu (par SteamCMD), le service et l'outil « 7dtd ».
+# Il ne touche PAS aux données : serverconfig.xml et les sauvegardes sont importés à la main.
+
+- name: Installer les bibliothèques 32 bits de SteamCMD
+  ansible.builtin.apt:
+    name:
+      - lib32gcc-s1
+      - lib32stdc++6
+      - acl   # nécessaire pour become_user
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Créer l'utilisateur système sdtd
+  ansible.builtin.user:
+    name: "{{ seven_days_user }}"
+    home: "{{ seven_days_base }}"
+    create_home: true
+    shell: /usr/sbin/nologin
+    system: true
+
+- name: Créer les dossiers du serveur
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: "{{ seven_days_user }}"
+    group: "{{ seven_days_user }}"
+    mode: "0755"
+  loop:
+    - "{{ seven_days_base }}"
+    - "{{ seven_days_steamcmd_dir }}"
+    - "{{ seven_days_server_dir }}"
+    - "{{ seven_days_logs_dir }}"
+    - "{{ seven_days_backup_dir }}"
+
+- name: Télécharger et extraire SteamCMD
+  ansible.builtin.unarchive:
+    src: "{{ seven_days_steamcmd_url }}"
+    dest: "{{ seven_days_steamcmd_dir }}"
+    remote_src: true
+    creates: "{{ seven_days_steamcmd_dir }}/steamcmd.sh"
+    owner: "{{ seven_days_user }}"
+    group: "{{ seven_days_user }}"
+  ignore_errors: "{{ ansible_check_mode }}"  # 1re installation en --check : les dossiers n'existent pas encore
+
+- name: Installer le serveur 7 Days to Die (une seule fois, environ 17 Go)
+  ansible.builtin.command:
+    cmd: >-
+      {{ seven_days_steamcmd_dir }}/steamcmd.sh
+      +force_install_dir {{ seven_days_server_dir }}
+      +login anonymous
+      +app_update {{ seven_days_app_id }} validate
+      +quit
+    creates: "{{ seven_days_server_dir }}/7DaysToDieServer.x86_64"
+  become: true
+  become_user: "{{ seven_days_user }}"
+  async: 7200    # jusqu'à 2 h : le téléchargement est long
+  poll: 30       # vérifier toutes les 30 s
+  register: seven_days_install
+  retries: 3     # SteamCMD échoue parfois au 1er essai : on réessaie
+  delay: 15
+  until: seven_days_install is not failed
+  ignore_errors: "{{ ansible_check_mode }}"  # 1re installation en --check : acl et l'utilisateur n'existent pas encore
+
+- name: Déployer le service systemd
+  ansible.builtin.template:
+    src: 7dtd.service.j2
+    dest: /etc/systemd/system/7dtd.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart 7dtd
+
+- name: Régler le démarrage automatique au boot (sans lancer le serveur)
+  ansible.builtin.systemd:
+    name: 7dtd
+    enabled: "{{ seven_days_enabled }}"
+    daemon_reload: true
+  ignore_errors: "{{ ansible_check_mode }}"  # 1re installation en --check : le service n'existe pas encore
+
+- name: Installer l'outil de gestion « 7dtd »
+  ansible.builtin.template:
+    src: 7dtd.sh.j2
+    dest: /usr/local/bin/7dtd
+    owner: root
+    group: root
+    mode: "0755"

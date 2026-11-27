@@ -1,0 +1,62 @@
+#!/bin/bash
+# {{ ansible_managed }}
+# Outil de gestion du serveur 7 Days to Die.
+set -euo pipefail
+
+SERVICE=7dtd
+SDTD_USER={{ seven_days_user }}
+BASE={{ seven_days_base }}
+SERVER={{ seven_days_server_dir }}
+STEAMCMD={{ seven_days_steamcmd_dir }}/steamcmd.sh
+LOG={{ seven_days_logs_dir }}/server.log
+BACKUPS={{ seven_days_backup_dir }}
+SAVES="$BASE/.local/share/7DaysToDie"
+
+usage() {
+  cat <<EOF
+Usage : 7dtd <commande>
+
+  start | stop | restart | status   Gérer le service
+  logs                              Suivre les logs en direct (Ctrl+C pour quitter)
+  backup                            Archiver les sauvegardes du jeu dans $BACKUPS
+  update                            Mettre le jeu à jour avec SteamCMD (arrête puis relance le serveur)
+  fix-perms                         Rendre les fichiers à l'utilisateur $SDTD_USER (après un import)
+EOF
+}
+
+case "${1:-}" in
+  start|stop|restart|status)
+    sudo systemctl "$1" "$SERVICE"
+    ;;
+  logs)
+    sudo tail -n 50 -F "$LOG"
+    ;;
+  backup)
+    ts=$(date +%Y%m%d-%H%M%S)
+    dest="$BACKUPS/saves-$ts.tar.gz"
+    if systemctl is-active -q "$SERVICE"; then
+      echo "Attention : le serveur tourne, l'archive peut contenir une partie en cours d'écriture."
+      echo "Pour une sauvegarde sûre : 7dtd stop, 7dtd backup, 7dtd start."
+    fi
+    sudo tar czf "$dest" -C "$BASE/.local/share" 7DaysToDie
+    sudo cp "$BASE/serverconfig.xml" "$BACKUPS/serverconfig-$ts.xml"
+    sudo chown "$SDTD_USER:$SDTD_USER" "$dest" "$BACKUPS/serverconfig-$ts.xml"
+    echo "Sauvegarde créée : $dest"
+    ;;
+  update)
+    was_running=false
+    systemctl is-active -q "$SERVICE" && was_running=true
+    $was_running && sudo systemctl stop "$SERVICE"
+    sudo -u "$SDTD_USER" "$STEAMCMD" +force_install_dir "$SERVER" +login anonymous +app_update {{ seven_days_app_id }} validate +quit
+    $was_running && sudo systemctl start "$SERVICE"
+    echo "Mise à jour terminée."
+    ;;
+  fix-perms)
+    sudo chown -R "$SDTD_USER:$SDTD_USER" "$BASE"
+    echo "Fichiers de $BASE rendus à $SDTD_USER."
+    ;;
+  *)
+    usage
+    exit 1
+    ;;
+esac

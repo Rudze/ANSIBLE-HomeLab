@@ -1,0 +1,6 @@
+---
+- name: Serveur 7 Days to Die
+  hosts: seven_days
+  become: true
+  roles:
+    - seven_days

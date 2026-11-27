@@ -7,3 +7,12 @@ common_packages:
   - acl
   - fail2ban
   - unattended-upgrades
+
+# IP fixe quand le serveur est connecté à un WiFi précis (vide = DHCP normal)
+# Exemple :
+#   common_static_network:
+#     ssid: MonWifi
+#     address: 192.168.1.100/24
+#     gateway: 192.168.1.254
+#     dns: 192.168.1.254
+common_static_network: {}

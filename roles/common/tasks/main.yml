@@ -9,3 +9,17 @@
 - name: Régler le fuseau horaire
   community.general.timezone:
     name: "{{ common_timezone }}"
+
+- name: IP fixe sur le réseau de la box (appliquée à la prochaine connexion WiFi)
+  ansible.builtin.blockinfile:
+    path: /etc/dhcpcd.conf
+    marker: "# {mark} ANSIBLE - IP fixe"
+    block: |
+      ssid {{ common_static_network.ssid }}
+      static ip_address={{ common_static_network.address }}
+      static routers={{ common_static_network.gateway }}
+      static domain_name_servers={{ common_static_network.dns }}
+    owner: root
+    group: root
+    mode: "0644"
+  when: common_static_network | length > 0

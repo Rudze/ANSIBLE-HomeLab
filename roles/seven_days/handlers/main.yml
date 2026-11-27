@@ -1,0 +1,5 @@
+---
+# try-restart : redémarre le serveur seulement s'il tourne déjà.
+- name: Restart 7dtd
+  ansible.builtin.command: systemctl try-restart 7dtd  # noqa: command-instead-of-module (pas de try-restart dans le module systemd)
+  changed_when: true

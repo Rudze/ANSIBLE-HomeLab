@@ -1,0 +1,20 @@
+---
+# Utilisateur système qui fait tourner le serveur
+seven_days_user: sdtd
+
+# Dossiers
+seven_days_base: /srv/7dtd                              # maison de l'utilisateur (les sauvegardes du jeu vont dans .local/share/7DaysToDie)
+seven_days_steamcmd_dir: "{{ seven_days_base }}/steamcmd" # SteamCMD
+seven_days_server_dir: "{{ seven_days_base }}/server"     # le jeu, installé par SteamCMD
+seven_days_logs_dir: "{{ seven_days_base }}/logs"
+seven_days_backup_dir: "{{ seven_days_base }}/backups"
+
+# Ma config, importée à la main (hors du dossier du jeu pour qu'une mise à jour ne l'écrase pas)
+seven_days_config_file: "{{ seven_days_base }}/serverconfig.xml"
+
+# Steam
+seven_days_app_id: 294420     # 7 Days to Die Dedicated Server
+seven_days_steamcmd_url: https://steamcdn-a.akamaihd.net/client/installer/steamcmd_linux.tar.gz
+
+# Démarrer automatiquement au boot de la machine (false = je lance à la main avec « 7dtd start »)
+seven_days_enabled: false

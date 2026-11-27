@@ -4,3 +4,6 @@
 
 - name: Minecraft
   ansible.builtin.import_playbook: minecraft.yml
+
+- name: 7 Days to Die
+  ansible.builtin.import_playbook: seven_days.yml

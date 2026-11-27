@@ -15,5 +15,8 @@ minecraft_java_package: openjdk-21-jre-headless
 minecraft_xms: 4G
 minecraft_xmx: 6G
 
+# Démarrer automatiquement au boot de la machine (false = je lance à la main avec « mc start »)
+minecraft_enabled: false
+
 # Acceptation de l'EULA Minecraft (https://aka.ms/MinecraftEULA)
 minecraft_eula: true

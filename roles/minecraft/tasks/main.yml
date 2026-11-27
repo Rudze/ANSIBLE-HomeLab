@@ -81,10 +81,10 @@
     - minecraft.socket
   notify: Restart minecraft
 
-- name: Activer le service au démarrage (sans le lancer)
+- name: Régler le démarrage automatique au boot (sans lancer le serveur)
   ansible.builtin.systemd:
     name: minecraft
-    enabled: true
+    enabled: "{{ minecraft_enabled }}"
     daemon_reload: true
   ignore_errors: "{{ ansible_check_mode }}"  # 1re installation en --check : les dossiers n'existent pas encore
 

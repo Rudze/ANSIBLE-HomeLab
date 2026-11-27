@@ -1,0 +1,24 @@
+# {{ ansible_managed }}
+[Unit]
+Description=7 Days to Die Dedicated Server
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=300
+StartLimitBurst=3
+# Ne démarre pas tant que la config n'a pas été importée
+ConditionPathExists={{ seven_days_config_file }}
+
+[Service]
+User={{ seven_days_user }}
+Group={{ seven_days_user }}
+WorkingDirectory={{ seven_days_server_dir }}
+Environment=LD_LIBRARY_PATH=.
+ExecStart={{ seven_days_server_dir }}/7DaysToDieServer.x86_64 -logfile {{ seven_days_logs_dir }}/server.log -quit -batchmode -nographics -dedicated -configfile={{ seven_days_config_file }}
+Restart=on-failure
+RestartSec=10
+TimeoutStopSec=120
+KillSignal=SIGINT
+LimitNOFILE=100000
+
+[Install]
+WantedBy=multi-user.target
