@@ -1,3 +1,9 @@
+## [1.0.5](https://github.com/Rudze/ANSIBLE-HomeLab/compare/v1.0.4...v1.0.5) (2026-12-27)
+
+### Bug Fixes
+
+* passage de tous les services en conteneurs Docker (PostgreSQL, HAProxy, Dozzle, Uptime Kuma, AdGuard Home, Food Tracking, neko-api, WishList) et un playbook par service ([ccacc22](https://github.com/Rudze/ANSIBLE-HomeLab/commit/ccacc22b6dd516ac9ef4c2cfe9aad7fce9b2cff1))
+
 ## [1.0.4](https://github.com/Rudze/ANSIBLE-HomeLab/compare/v1.0.3...v1.0.4) (2026-11-27)
 
 ### Bug Fixes
