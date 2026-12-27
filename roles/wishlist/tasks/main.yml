@@ -1,0 +1,113 @@
+---
+# WishList (dépôt WEB-WishList) : app Node/Express + base PostgreSQL dédiée,
+# code copié depuis le Mac et image construite sur le serveur. wishlist.rudydavid.fr via HAProxy.
+
+- name: Créer les dossiers de WishList
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "{{ item.mode }}"
+  loop:
+    - { path: "{{ wishlist_dir }}", mode: "0755" }
+    - { path: "{{ wishlist_dir }}/app", mode: "0755" }
+    - { path: "{{ wishlist_dir }}/secrets", mode: "0700" }
+
+- name: Supprimer l'ancienne page d'attente nginx
+  ansible.builtin.file:
+    path: "{{ wishlist_dir }}/html"
+    state: absent
+
+- name: Copier le code de l'app
+  ansible.builtin.copy:
+    src: "{{ wishlist_src }}/{{ item }}"
+    dest: "{{ wishlist_dir }}/app/"
+    owner: root
+    group: root
+    mode: preserve
+  loop:
+    - Dockerfile
+    - .dockerignore
+    - package.json
+    - server
+    - site
+    - build
+  register: wishlist_code
+
+# --- Secrets (générés une seule fois sur le serveur) ---
+
+- name: Générer les mots de passe (base et compte admin)
+  ansible.builtin.shell: umask 077 && openssl rand -base64 48 | tr -dc 'A-Za-z0-9' | head -c {{ item.size }} > secrets/{{ item.name }}
+  args:
+    chdir: "{{ wishlist_dir }}"
+    creates: "{{ wishlist_dir }}/secrets/{{ item.name }}"
+  loop:
+    - { name: db_password, size: 32 }
+    - { name: admin_password, size: 16 }
+  ignore_errors: "{{ ansible_check_mode }}"
+
+- name: Lire les mots de passe
+  ansible.builtin.slurp:
+    src: "{{ wishlist_dir }}/secrets/{{ item }}"
+  loop: [db_password, admin_password]
+  register: wishlist_secrets
+  no_log: true
+  ignore_errors: "{{ ansible_check_mode }}"
+
+- name: Garder les mots de passe en mémoire
+  ansible.builtin.set_fact:
+    wishlist_db_password: "{{ (wishlist_secrets.results[0].content | default('') | b64decode | trim) or 'check-mode' }}"
+    wishlist_admin_password: "{{ (wishlist_secrets.results[1].content | default('') | b64decode | trim) or 'check-mode' }}"
+  no_log: true
+
+# --- Base de données ---
+
+- name: Vérifier si le rôle et la base existent
+  ansible.builtin.command: >-
+    docker exec postgres psql -U postgres -tAc
+    "SELECT (SELECT count(*) FROM pg_roles WHERE rolname = '{{ wishlist_db_user }}')
+         || ',' || (SELECT count(*) FROM pg_database WHERE datname = '{{ wishlist_db_name }}')"
+  register: wishlist_db_state
+  changed_when: false
+  check_mode: false
+
+- name: Créer le rôle PostgreSQL de l'app
+  ansible.builtin.command:
+    cmd: docker exec -i postgres psql -U postgres -v ON_ERROR_STOP=1 -v pw={{ wishlist_db_password }}
+    stdin: "CREATE ROLE {{ wishlist_db_user }} LOGIN PASSWORD :'pw';"
+  when: wishlist_db_state.stdout.split(',')[0] == '0'
+  changed_when: true
+  no_log: true
+
+- name: Créer la base de l'app
+  ansible.builtin.command: >-
+    docker exec postgres psql -U postgres -v ON_ERROR_STOP=1
+    -c "CREATE DATABASE {{ wishlist_db_name }} OWNER {{ wishlist_db_user }}"
+  when: wishlist_db_state.stdout.split(',')[1] == '0'
+  changed_when: true
+
+# --- Conteneur ---
+
+- name: Déployer le fichier Compose et la configuration
+  ansible.builtin.template:
+    src: "{{ item.src }}"
+    dest: "{{ wishlist_dir }}/{{ item.dest }}"
+    owner: root
+    group: root
+    mode: "{{ item.mode }}"
+  loop:
+    - { src: compose.yml.j2, dest: compose.yml, mode: "0644" }
+    - { src: env.j2, dest: .env, mode: "0600" }
+  register: wishlist_config
+  no_log: true
+
+- name: Construire l'image et démarrer l'app
+  community.docker.docker_compose_v2:
+    project_src: "{{ wishlist_dir }}"
+    state: present
+    build: "{{ 'always' if wishlist_code is changed else 'policy' }}"
+    recreate: "{{ 'always' if wishlist_config is changed else 'auto' }}"
+    remove_orphans: true
+    wait: true
+  ignore_errors: "{{ ansible_check_mode }}"  # 1re installation en --check : Docker n'est pas encore installé

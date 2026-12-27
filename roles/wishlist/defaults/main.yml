@@ -1,0 +1,18 @@
+---
+wishlist_dir: "{{ homelab_apps_dir }}/wishlist"
+
+# Code de l'app sur le Mac (dépôt WEB-WishList) : copié sur le serveur puis construit en image Docker
+wishlist_src: "{{ lookup('env', 'HOME') }}/Documents/Développements/WEB/WEB-WishList"
+wishlist_image: homelab/wishlist
+wishlist_port: 3000
+
+# Nom de domaine public (DNS Cloudflare proxifié, servi par HAProxy)
+wishlist_host: wishlist.rudydavid.fr
+
+# Base PostgreSQL de l'app (conteneur postgres). Mots de passe générés sur le serveur,
+# jamais dans le dépôt : {{ wishlist_dir }}/secrets/db_password et admin_password
+wishlist_db_name: wishlist
+wishlist_db_user: wishlist
+
+# Compte admin créé au premier démarrage (mot de passe dans secrets/admin_password)
+wishlist_admin_username: rudy

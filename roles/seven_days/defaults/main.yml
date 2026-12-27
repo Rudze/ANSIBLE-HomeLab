@@ -1,20 +1,22 @@
 ---
-# Utilisateur système qui fait tourner le serveur
-seven_days_user: sdtd
+# Projet Docker Compose (Dockerfile, script de démarrage, compose.yml)
+seven_days_dir: "{{ homelab_apps_dir }}/7dtd"
+seven_days_image: homelab/7dtd-server:latest
 
-# Dossiers
-seven_days_base: /srv/7dtd                              # maison de l'utilisateur (les sauvegardes du jeu vont dans .local/share/7DaysToDie)
-seven_days_steamcmd_dir: "{{ seven_days_base }}/steamcmd" # SteamCMD
-seven_days_server_dir: "{{ seven_days_base }}/server"     # le jeu, installé par SteamCMD
-seven_days_logs_dir: "{{ seven_days_base }}/logs"
-seven_days_backup_dir: "{{ seven_days_base }}/backups"
+# Volumes
+seven_days_server_volume: 7dtd-server   # le jeu, installé par SteamCMD
+seven_days_saves_volume: 7dtd-saves     # les sauvegardes du jeu (Saves, serveradmin.xml)
+seven_days_config_volume: 7dtd-config   # ma config serverconfig.xml, importée à la main
 
-# Ma config, importée à la main (hors du dossier du jeu pour qu'une mise à jour ne l'écrase pas)
-seven_days_config_file: "{{ seven_days_base }}/serverconfig.xml"
+# Branche Steam (vide = stable ; ex : latest_experimental)
+seven_days_branch: ""
 
-# Steam
-seven_days_app_id: 294420     # 7 Days to Die Dedicated Server
-seven_days_steamcmd_url: https://steamcdn-a.akamaihd.net/client/installer/steamcmd_linux.tar.gz
+# Ports du jeu
+seven_days_port: 26900
 
-# Démarrer automatiquement au boot de la machine (false = je lance à la main avec « 7dtd start »)
-seven_days_enabled: false
+# Propriétaire des fichiers dans les volumes
+seven_days_uid: 1000
+seven_days_gid: 1000
+
+# Démarrer automatiquement au boot (false = je lance à la main avec Dozzle ou docker start 7dtd)
+seven_days_autostart: false

@@ -1,0 +1,25 @@
+---
+# Dépôt officiel Docker (https://docs.docker.com/engine/install/debian/)
+docker_repo_url: https://download.docker.com/linux/debian
+docker_packages:
+  - docker-ce
+  - docker-ce-cli
+  - containerd.io
+  - docker-buildx-plugin
+  - docker-compose-plugin
+
+# Utilisateurs ajoutés au groupe docker (docker sans sudo)
+docker_users: []
+
+# Serveurs DNS des conteneurs. Fixés ici car au démarrage, Docker peut se lancer avant que
+# le WiFi ait reçu son DNS : les conteneurs restaient alors sans résolution vers Internet.
+docker_dns:
+  - 192.168.1.254   # Bbox (résout aussi les noms locaux comme mabbox.bytel.fr)
+  - 1.1.1.1         # Cloudflare, en secours
+
+# Rotation des logs des conteneurs
+docker_log_max_size: 50m
+docker_log_max_file: 3
+
+# Réseau partagé entre HAProxy et les services qu'il expose
+docker_shared_network: homelab

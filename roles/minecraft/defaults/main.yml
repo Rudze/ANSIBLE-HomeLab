@@ -1,22 +1,28 @@
 ---
-# Utilisateur système qui fait tourner le serveur
-minecraft_user: minecraft
+# Projet Docker Compose et volume des données (monde, mods, config, server.properties…)
+minecraft_dir: "{{ homelab_apps_dir }}/minecraft"
+minecraft_volume: minecraft-data
 
-# Dossiers
-minecraft_base: /srv/minecraft
-minecraft_dir: "{{ minecraft_base }}/neoforge"       # le serveur (données importées à la main)
-minecraft_backup_dir: "{{ minecraft_base }}/backups" # archives créées par « mc backup »
+# Image (https://docker-minecraft-server.readthedocs.io)
+minecraft_image: itzg/minecraft-server:java21
 
 # Versions
+minecraft_version: "1.21.1"
 minecraft_neoforge_version: "21.1.244"
-minecraft_java_package: openjdk-21-jre-headless
 
 # Mémoire Java
 minecraft_xms: 4G
 minecraft_xmx: 6G
 
-# Démarrer automatiquement au boot de la machine (false = je lance à la main avec « mc start »)
-minecraft_enabled: false
+# Port du jeu
+minecraft_port: 25565
+
+# Propriétaire des fichiers dans le volume
+minecraft_uid: 1000
+minecraft_gid: 1000
+
+# Démarrer automatiquement au boot (false = je lance à la main avec Dozzle ou docker start minecraft)
+minecraft_autostart: false
 
 # Acceptation de l'EULA Minecraft (https://aka.ms/MinecraftEULA)
 minecraft_eula: true

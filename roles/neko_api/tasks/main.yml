@@ -1,0 +1,99 @@
+---
+# Ce rôle déploie l'app Neko API (dépôt WEB-FoodTraking) :
+# copie du code depuis le Mac, base PostgreSQL dédiée, image construite sur le serveur.
+
+- name: Créer les dossiers de Neko API
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "{{ item.mode }}"
+  loop:
+    - { path: "{{ neko_api_dir }}", mode: "0755" }
+    - { path: "{{ neko_api_dir }}/app", mode: "0755" }
+    - { path: "{{ neko_api_dir }}/secrets", mode: "0700" }
+
+- name: Copier le code de l'app
+  ansible.builtin.copy:
+    src: "{{ neko_api_src }}/{{ item }}"
+    dest: "{{ neko_api_dir }}/app/"
+    owner: root
+    group: root
+    mode: preserve
+  loop:
+    - Dockerfile
+    - .dockerignore
+    - package.json
+    - src
+  register: neko_api_code
+
+# --- Base de données ---
+
+- name: Générer le mot de passe de la base (une seule fois)
+  ansible.builtin.shell: umask 077 && openssl rand -base64 48 | tr -dc 'A-Za-z0-9' | head -c 32 > secrets/db_password
+  args:
+    chdir: "{{ neko_api_dir }}"
+    creates: "{{ neko_api_dir }}/secrets/db_password"
+  ignore_errors: "{{ ansible_check_mode }}"
+
+- name: Lire le mot de passe de la base
+  ansible.builtin.slurp:
+    src: "{{ neko_api_dir }}/secrets/db_password"
+  register: neko_api_db_password_file
+  no_log: true
+  ignore_errors: "{{ ansible_check_mode }}"
+
+- name: Garder le mot de passe en mémoire
+  ansible.builtin.set_fact:
+    neko_api_db_password: "{{ (neko_api_db_password_file.content | default('') | b64decode | trim) or 'check-mode' }}"
+  no_log: true
+
+- name: Vérifier si le rôle et la base existent
+  ansible.builtin.command: >-
+    docker exec postgres psql -U postgres -tAc
+    "SELECT (SELECT count(*) FROM pg_roles WHERE rolname = '{{ neko_api_db_user }}')
+         || ',' || (SELECT count(*) FROM pg_database WHERE datname = '{{ neko_api_db_name }}')"
+  register: neko_api_db_state
+  changed_when: false
+  check_mode: false
+
+- name: Créer le rôle PostgreSQL de l'app
+  ansible.builtin.command:
+    cmd: docker exec -i postgres psql -U postgres -v ON_ERROR_STOP=1 -v pw={{ neko_api_db_password }}
+    stdin: "CREATE ROLE {{ neko_api_db_user }} LOGIN PASSWORD :'pw';"
+  when: neko_api_db_state.stdout.split(',')[0] == '0'
+  changed_when: true
+  no_log: true
+
+- name: Créer la base de l'app
+  ansible.builtin.command: >-
+    docker exec postgres psql -U postgres -v ON_ERROR_STOP=1
+    -c "CREATE DATABASE {{ neko_api_db_name }} OWNER {{ neko_api_db_user }}"
+  when: neko_api_db_state.stdout.split(',')[1] == '0'
+  changed_when: true
+
+# --- Conteneur ---
+
+- name: Déployer le fichier Compose et la configuration
+  ansible.builtin.template:
+    src: "{{ item.src }}"
+    dest: "{{ neko_api_dir }}/{{ item.dest }}"
+    owner: root
+    group: root
+    mode: "{{ item.mode }}"
+  loop:
+    - { src: compose.yml.j2, dest: compose.yml, mode: "0644" }
+    - { src: env.j2, dest: .env, mode: "0600" }
+  register: neko_api_config
+  no_log: true
+
+- name: Construire l'image et démarrer l'app
+  community.docker.docker_compose_v2:
+    project_src: "{{ neko_api_dir }}"
+    state: present
+    build: "{{ 'always' if neko_api_code is changed else 'policy' }}"
+    recreate: "{{ 'always' if neko_api_config is changed else 'auto' }}"
+    remove_orphans: true
+    wait: true
+  ignore_errors: "{{ ansible_check_mode }}"  # 1re installation en --check : Docker n'est pas encore installé

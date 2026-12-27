@@ -1,0 +1,6 @@
+---
+- name: AdGuard Home (bloqueur de pubs du réseau)
+  hosts: adguard_home
+  become: true
+  roles:
+    - adguard_home

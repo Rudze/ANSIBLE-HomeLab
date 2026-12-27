@@ -1,5 +1,5 @@
 ---
-- name: Serveur 7 Days to Die
+- name: Serveur 7 Days to Die (conteneur)
   hosts: seven_days
   become: true
   roles:

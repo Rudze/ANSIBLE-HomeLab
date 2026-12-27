@@ -1,0 +1,6 @@
+---
+- name: Docker et Docker Compose
+  hosts: docker
+  become: true
+  roles:
+    - docker

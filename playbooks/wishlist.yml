@@ -1,0 +1,6 @@
+---
+- name: WishList (site des listes de Noël)
+  hosts: wishlist
+  become: true
+  roles:
+    - wishlist

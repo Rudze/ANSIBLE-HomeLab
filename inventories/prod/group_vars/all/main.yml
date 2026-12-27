@@ -1,2 +1,8 @@
 ---
 common_timezone: Europe/Paris
+
+# Dossier des projets Docker Compose (un sous-dossier par application)
+homelab_apps_dir: /opt/homelab
+
+# Réseau Docker partagé entre HAProxy et les services qu'il expose
+docker_shared_network: homelab

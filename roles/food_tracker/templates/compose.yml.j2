@@ -1,0 +1,25 @@
+# {{ ansible_managed }}
+name: food-tracker
+
+services:
+  web:
+    build: ./app
+    image: {{ food_tracker_image }}
+    container_name: food-tracker
+    restart: unless-stopped
+    env_file:
+      - .env
+{% if food_tracker_off_env.stat.exists | default(false) %}
+      - ./secrets/off.env
+{% endif %}
+    dns:
+{% for server in food_tracker_dns %}
+      - {{ server }}
+{% endfor %}
+    networks:
+      - {{ docker_shared_network }}
+    # Aucun port publié : l'accès passe par HAProxy (food-tracker:{{ food_tracker_port }})
+
+networks:
+  {{ docker_shared_network }}:
+    external: true

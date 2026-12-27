@@ -1,0 +1,18 @@
+# {{ ansible_managed }}
+name: neko-api
+
+services:
+  web:
+    build: ./app
+    image: {{ neko_api_image }}
+    container_name: neko-api
+    restart: unless-stopped
+    env_file:
+      - .env
+    networks:
+      - {{ docker_shared_network }}
+    # Aucun port publié : l'accès passe par HAProxy (neko-api:{{ neko_api_port }})
+
+networks:
+  {{ docker_shared_network }}:
+    external: true

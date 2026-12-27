@@ -1,0 +1,73 @@
+---
+- name: Installer openssl (certificat TLS)
+  ansible.builtin.apt:
+    name: openssl
+    state: present
+
+- name: Créer les dossiers de HAProxy
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    owner: "{{ item.owner }}"
+    group: "{{ item.owner }}"
+    mode: "{{ item.mode }}"
+  loop:
+    - { path: "{{ haproxy_dir }}", owner: root, mode: "0755" }
+    - { path: "{{ haproxy_dir }}/certs", owner: "{{ haproxy_uid }}", mode: "0700" }
+
+# Certificat auto-signé présenté à Cloudflare (clé et certificat dans un seul fichier PEM)
+- name: Générer le certificat TLS des sites web (une seule fois)
+  ansible.builtin.shell: >-
+    umask 077 &&
+    openssl req -x509 -newkey rsa:4096 -nodes -sha256
+    -days {{ haproxy_tls_days }}
+    -subj "/CN={{ haproxy_tls_cn }}"
+    -addext "subjectAltName=DNS:{{ haproxy_tls_cn }}"
+    -keyout certs/homelab.key -out certs/homelab.crt
+    && cat certs/homelab.crt certs/homelab.key > certs/homelab.pem
+    && rm certs/homelab.key
+  args:
+    chdir: "{{ haproxy_dir }}"
+    creates: "{{ haproxy_dir }}/certs/homelab.pem"
+  ignore_errors: "{{ ansible_check_mode }}"  # 1re installation en --check : openssl n'est peut-être pas installé
+
+- name: Rendre le certificat à l'utilisateur haproxy du conteneur
+  ansible.builtin.file:
+    path: "{{ haproxy_dir }}/certs/homelab.pem"
+    owner: "{{ haproxy_uid }}"
+    group: "{{ haproxy_gid }}"
+    mode: "0400"
+  ignore_errors: "{{ ansible_check_mode }}"  # 1re installation en --check : le fichier n'existe pas encore
+
+- name: Déployer la configuration de HAProxy
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "{{ haproxy_dir }}/{{ item }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - haproxy.cfg
+    - https_allowed.lst
+  notify: Restart haproxy
+
+- name: Déployer le fichier Compose de HAProxy
+  ansible.builtin.template:
+    src: compose.yml.j2
+    dest: "{{ haproxy_dir }}/compose.yml"
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Démarrer HAProxy
+  community.docker.docker_compose_v2:
+    project_src: "{{ haproxy_dir }}"
+    state: present
+    pull: missing
+  ignore_errors: "{{ ansible_check_mode }}"  # 1re installation en --check : Docker n'est pas encore installé
+
+- name: Vérifier la configuration de HAProxy
+  ansible.builtin.command: docker exec haproxy haproxy -c -f /usr/local/etc/haproxy/haproxy.cfg
+  changed_when: false
+  check_mode: false
+  ignore_errors: "{{ ansible_check_mode }}"  # 1re installation en --check : le conteneur n'existe pas encore

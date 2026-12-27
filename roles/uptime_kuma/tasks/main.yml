@@ -1,0 +1,26 @@
+---
+# Uptime Kuma : surveillance des services (status.rudydavid.fr).
+# Les sondes, notifications et pages de statut se règlent dans l'interface ; elles vivent dans le volume.
+
+- name: Créer le dossier d'Uptime Kuma
+  ansible.builtin.file:
+    path: "{{ uptime_kuma_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Déployer le fichier Compose d'Uptime Kuma
+  ansible.builtin.template:
+    src: compose.yml.j2
+    dest: "{{ uptime_kuma_dir }}/compose.yml"
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Démarrer Uptime Kuma
+  community.docker.docker_compose_v2:
+    project_src: "{{ uptime_kuma_dir }}"
+    state: present
+    pull: missing
+  ignore_errors: "{{ ansible_check_mode }}"  # 1re installation en --check : Docker n'est pas encore installé

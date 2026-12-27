@@ -1,0 +1,6 @@
+---
+- name: HAProxy (point d'entrée depuis Internet)
+  hosts: haproxy
+  become: true
+  roles:
+    - haproxy

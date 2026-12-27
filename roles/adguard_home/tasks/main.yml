@@ -1,0 +1,158 @@
+---
+# AdGuard Home : bloqueur de pubs pour tout le réseau (serveur DNS).
+# Les listes de blocage, clients et statistiques se règlent dans l'interface ; ils vivent dans les volumes.
+
+- name: Créer les dossiers d'AdGuard Home
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "{{ item.mode }}"
+  loop:
+    - { path: "{{ adguard_home_dir }}", mode: "0755" }
+    - { path: "{{ adguard_home_dir }}/secrets", mode: "0700" }
+
+# Le mot de passe reste sur le serveur : il n'est jamais écrit dans le dépôt
+- name: Générer le mot de passe de l'interface (une seule fois)
+  ansible.builtin.shell: umask 077 && openssl rand -base64 48 | tr -dc 'A-Za-z0-9' | head -c 24 > secrets/admin_password
+  args:
+    chdir: "{{ adguard_home_dir }}"
+    creates: "{{ adguard_home_dir }}/secrets/admin_password"
+  ignore_errors: "{{ ansible_check_mode }}"  # 1re installation en --check : openssl n'est peut-être pas installé
+
+- name: Déployer le fichier Compose d'AdGuard Home
+  ansible.builtin.template:
+    src: compose.yml.j2
+    dest: "{{ adguard_home_dir }}/compose.yml"
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Démarrer AdGuard Home
+  community.docker.docker_compose_v2:
+    project_src: "{{ adguard_home_dir }}"
+    state: present
+    pull: missing
+    wait: true
+  ignore_errors: "{{ ansible_check_mode }}"  # 1re installation en --check : Docker n'est pas encore installé
+
+- name: Configurer AdGuard Home par son API
+  when: not ansible_check_mode
+  block:
+    - name: Lire le mot de passe de l'interface
+      ansible.builtin.slurp:
+        src: "{{ adguard_home_dir }}/secrets/admin_password"
+      register: adguard_home_password_file
+      no_log: true
+
+    - name: Retenir le mot de passe
+      ansible.builtin.set_fact:
+        adguard_home_password: "{{ adguard_home_password_file.content | b64decode | trim }}"
+      no_log: true
+
+    # L'assistant (port 3000 du conteneur) ne répond que tant qu'AdGuard Home n'est pas installé
+    - name: Vérifier si l'assistant de 1re installation attend
+      ansible.builtin.uri:
+        url: "http://127.0.0.1:{{ adguard_home_setup_port }}/control/install/get_addresses"
+        status_code: [200, -1]
+        timeout: 5
+      register: adguard_home_setup
+      changed_when: false
+
+    - name: Terminer l'installation (compte admin, ports DNS et web)
+      ansible.builtin.uri:
+        url: "http://127.0.0.1:{{ adguard_home_setup_port }}/control/install/configure"
+        method: POST
+        body_format: json
+        body:
+          web: { ip: 0.0.0.0, port: 80 }
+          dns: { ip: 0.0.0.0, port: 53 }
+          username: "{{ adguard_home_admin_user }}"
+          password: "{{ adguard_home_password }}"
+        status_code: 200
+      when: adguard_home_setup.status == 200
+      changed_when: true
+      no_log: true
+
+    - name: Attendre l'interface web
+      ansible.builtin.uri:
+        url: "http://127.0.0.1:{{ adguard_home_web_port }}/control/status"
+        url_username: "{{ adguard_home_admin_user }}"
+        url_password: "{{ adguard_home_password }}"
+        force_basic_auth: true
+      register: adguard_home_status
+      until: adguard_home_status.status == 200
+      retries: 15
+      delay: 2
+
+    - name: Lire les réglages DNS
+      ansible.builtin.uri:
+        url: "http://127.0.0.1:{{ adguard_home_web_port }}/control/dns_info"
+        url_username: "{{ adguard_home_admin_user }}"
+        url_password: "{{ adguard_home_password }}"
+        force_basic_auth: true
+      register: adguard_home_dns
+
+    - name: Appliquer les réglages DNS (serveurs amont, noms du réseau local)
+      ansible.builtin.uri:
+        url: "http://127.0.0.1:{{ adguard_home_web_port }}/control/dns_config"
+        method: POST
+        url_username: "{{ adguard_home_admin_user }}"
+        url_password: "{{ adguard_home_password }}"
+        force_basic_auth: true
+        body_format: json
+        body: "{{ adguard_home_dns_wanted }}"
+      vars:
+        adguard_home_dns_wanted:
+          upstream_dns: "{{ adguard_home_upstreams }}"
+          bootstrap_dns: "{{ adguard_home_bootstrap }}"
+          local_ptr_upstreams: "{{ adguard_home_private_resolvers }}"
+          use_private_ptr_resolvers: true
+          resolve_clients: true
+      when: >-
+        adguard_home_dns.json.upstream_dns != adguard_home_upstreams or
+        adguard_home_dns.json.bootstrap_dns != adguard_home_bootstrap or
+        adguard_home_dns.json.local_ptr_upstreams != adguard_home_private_resolvers or
+        not adguard_home_dns.json.use_private_ptr_resolvers or
+        not adguard_home_dns.json.resolve_clients
+      changed_when: true
+
+    - name: Lire les noms locaux
+      ansible.builtin.uri:
+        url: "http://127.0.0.1:{{ adguard_home_web_port }}/control/rewrite/list"
+        url_username: "{{ adguard_home_admin_user }}"
+        url_password: "{{ adguard_home_password }}"
+        force_basic_auth: true
+      register: adguard_home_rewrite_list
+
+    - name: Ajouter les noms locaux manquants
+      ansible.builtin.uri:
+        url: "http://127.0.0.1:{{ adguard_home_web_port }}/control/rewrite/add"
+        method: POST
+        url_username: "{{ adguard_home_admin_user }}"
+        url_password: "{{ adguard_home_password }}"
+        force_basic_auth: true
+        body_format: json
+        body: { domain: "{{ item.domain }}", answer: "{{ item.answer }}", enabled: true }
+      loop: "{{ adguard_home_rewrites }}"
+      loop_control:
+        label: "{{ item.domain }}"
+      when: >-
+        adguard_home_rewrite_list.json | default([], true)
+        | selectattr('domain', 'equalto', item.domain)
+        | selectattr('answer', 'equalto', item.answer) | list | length == 0
+      changed_when: true
+
+    # Au 1er démarrage, la liste de blocage est téléchargée avant que les serveurs amont soient réglés
+    - name: Télécharger les listes de blocage après la 1re installation
+      ansible.builtin.uri:
+        url: "http://127.0.0.1:{{ adguard_home_web_port }}/control/filtering/refresh"
+        method: POST
+        url_username: "{{ adguard_home_admin_user }}"
+        url_password: "{{ adguard_home_password }}"
+        force_basic_auth: true
+        body_format: json
+        body: { whitelist: false }
+      when: adguard_home_setup.status == 200
+      changed_when: true

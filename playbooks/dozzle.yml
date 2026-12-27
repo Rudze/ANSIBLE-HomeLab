@@ -1,0 +1,6 @@
+---
+- name: Dozzle (logs des conteneurs)
+  hosts: dozzle
+  become: true
+  roles:
+    - dozzle

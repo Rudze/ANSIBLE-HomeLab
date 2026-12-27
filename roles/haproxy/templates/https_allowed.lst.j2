@@ -1,0 +1,4 @@
+# {{ ansible_managed }}
+{% for source in haproxy_https_allowed_sources %}
+{{ source }}
+{% endfor %}

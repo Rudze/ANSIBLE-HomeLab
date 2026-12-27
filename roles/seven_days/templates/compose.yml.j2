@@ -1,0 +1,35 @@
+# {{ ansible_managed }}
+name: 7dtd
+
+services:
+  7dtd:
+    build:
+      context: .
+      args:
+        UID: "{{ seven_days_uid }}"
+        GID: "{{ seven_days_gid }}"
+    image: {{ seven_days_image }}
+    container_name: 7dtd
+    restart: "{{ 'unless-stopped' if seven_days_autostart else 'no' }}"
+    environment:
+      TZ: "{{ common_timezone }}"
+      SDTD_BRANCH: "{{ seven_days_branch }}"
+    ports:
+      - "{{ seven_days_port }}:26900/tcp"
+      - "{{ seven_days_port }}:26900/udp"
+      - "{{ seven_days_port + 1 }}:26901/udp"
+      - "{{ seven_days_port + 2 }}:26902/udp"
+    volumes:
+      - {{ seven_days_server_volume }}:/home/sdtd/server
+      - {{ seven_days_saves_volume }}:/home/sdtd/.local/share/7DaysToDie
+      - {{ seven_days_config_volume }}:/home/sdtd/config
+    stop_signal: SIGINT
+    stop_grace_period: 2m
+
+volumes:
+  {{ seven_days_server_volume }}:
+    name: {{ seven_days_server_volume }}
+  {{ seven_days_saves_volume }}:
+    name: {{ seven_days_saves_volume }}
+  {{ seven_days_config_volume }}:
+    name: {{ seven_days_config_volume }}

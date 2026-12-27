@@ -1,5 +1,5 @@
 ---
-- name: Environnement du serveur Minecraft
+- name: Serveur Minecraft (conteneur)
   hosts: minecraft
   become: true
   roles:

@@ -3,6 +3,10 @@ ansible_host: 192.168.1.100
 ansible_user: rudy
 ansible_ssh_private_key_file: ~/.ssh/MacBookPro_ed25519
 
+# Utilisateurs qui peuvent lancer « docker » sans sudo
+docker_users:
+  - rudy
+
 minecraft_xmx: 5G
 
 # IP fixe dès que le ProDesk est connecté au WiFi de la box

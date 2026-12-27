@@ -1,0 +1,17 @@
+---
+dozzle_dir: "{{ homelab_apps_dir }}/dozzle"
+dozzle_image: amir20/dozzle:latest
+
+# Accès direct depuis le réseau local (la Bbox ne redirige pas ce port) ;
+# l'accès public passe par HAProxy : dozzle.rudydavid.fr
+dozzle_lan_port: 8080
+
+# Connexion obligatoire. Le mot de passe est généré sur le serveur au 1er déploiement
+# (jamais dans le dépôt) : {{ dozzle_dir }}/secrets/admin_password
+dozzle_admin_user: rudy
+dozzle_admin_name: Rudy
+
+# Boutons démarrer / arrêter / redémarrer les conteneurs (serveurs de jeu à la demande)
+dozzle_enable_actions: true
+# Terminal dans les conteneurs depuis le navigateur
+dozzle_enable_shell: false

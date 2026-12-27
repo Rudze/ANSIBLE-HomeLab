@@ -1,0 +1,24 @@
+---
+food_tracker_dir: "{{ homelab_apps_dir }}/food-tracker"
+
+# Code de l'app sur le Mac (dépôt WEB-FoodTraking) : copié sur le serveur puis construit en image Docker
+food_tracker_src: "{{ lookup('env', 'HOME') }}/Documents/Développements/WEB/WEB-FoodTraking"
+food_tracker_image: homelab/foodtracking
+food_tracker_port: 3000
+
+# Nom de domaine public (DNS Cloudflare proxifié, servi par HAProxy)
+food_tracker_host: foodtracking.rudydavid.fr
+
+# Base PostgreSQL de l'app (conteneur postgres). Le mot de passe est généré sur le serveur :
+# {{ food_tracker_dir }}/secrets/db_password (jamais dans le dépôt)
+food_tracker_db_name: foodtracking
+food_tracker_db_user: foodtracking
+
+# false pour fermer les inscriptions
+food_tracker_allow_signup: true
+
+# Serveurs DNS du conteneur (pour joindre Open Food Facts). Fixés car au démarrage du serveur,
+# Docker peut lancer le conteneur avant que le Wi-Fi ait donné les DNS de la box.
+food_tracker_dns:
+  - 1.1.1.1
+  - 9.9.9.9

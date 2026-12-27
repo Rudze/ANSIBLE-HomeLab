@@ -1,0 +1,73 @@
+---
+haproxy_dir: "{{ homelab_apps_dir }}/haproxy"
+haproxy_image: haproxy:3.2
+
+# UID/GID de l'utilisateur haproxy dans l'image officielle
+haproxy_uid: 99
+haproxy_gid: 99
+
+# --- PostgreSQL (TCP) : psql.rudydavid.fr, DNS only ---
+haproxy_postgres_port: 5432
+haproxy_postgres_backend: postgres:5432
+
+# Adresses autorisées à joindre PostgreSQL (vide = tout le monde)
+# Exemple : ["203.0.113.10/32", "192.168.1.0/24"]
+haproxy_postgres_allowed_sources: []
+
+# --- Sites web (HTTPS) : derrière le proxy Cloudflare (nuage orange) ---
+haproxy_https_port: 443
+
+# Certificat présenté à Cloudflare : auto-signé (mode SSL/TLS « Full » chez Cloudflare).
+# Pour le mode « Full (strict) », remplacer le fichier par un certificat Cloudflare Origin CA.
+haproxy_tls_cn: "*.rudydavid.fr"
+haproxy_tls_days: 3650
+
+# Un site par nom de domaine. ssl: true si le service parle lui-même en HTTPS.
+# enabled: false = site déclaré mais pas encore publié
+haproxy_sites:
+  - name: food_tracker
+    host: foodtracking.rudydavid.fr
+    backend: food-tracker:3000
+    ssl: false
+  - name: uptime_kuma
+    host: status.rudydavid.fr
+    backend: uptime-kuma:3001
+    ssl: false
+  - name: dozzle
+    host: dozzle.rudydavid.fr
+    backend: dozzle:8080
+    ssl: false
+  - name: neko_api
+    host: neko.rudydavid.fr
+    backend: neko-api:3100
+    ssl: false
+  - name: wishlist
+    host: wishlist.rudydavid.fr
+    backend: wishlist:3000
+    ssl: false
+
+# Seul Cloudflare peut joindre le port HTTPS (https://www.cloudflare.com/ips/).
+# Vide = tout le monde.
+haproxy_https_allowed_sources:
+  - 173.245.48.0/20
+  - 103.21.244.0/22
+  - 103.22.200.0/22
+  - 103.31.4.0/22
+  - 141.101.64.0/18
+  - 108.162.192.0/18
+  - 190.93.240.0/20
+  - 188.114.96.0/20
+  - 197.234.240.0/22
+  - 198.41.128.0/17
+  - 162.158.0.0/15
+  - 104.16.0.0/13
+  - 104.24.0.0/14
+  - 172.64.0.0/13
+  - 131.0.72.0/22
+  - 2400:cb00::/32
+  - 2606:4700::/32
+  - 2803:f800::/32
+  - 2405:b500::/32
+  - 2405:8100::/32
+  - 2a06:98c0::/29
+  - 2c0f:f248::/32

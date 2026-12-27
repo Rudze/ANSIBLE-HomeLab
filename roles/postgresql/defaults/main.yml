@@ -1,0 +1,16 @@
+---
+postgresql_dir: "{{ homelab_apps_dir }}/postgres"
+postgresql_image: postgres:17
+postgresql_volume: postgres-data
+
+# Super-utilisateur. Son mot de passe est généré sur le serveur au 1er déploiement
+# (jamais dans le dépôt) : {{ postgresql_dir }}/secrets/postgres_password
+postgresql_user: postgres
+
+# Nom du certificat TLS auto-signé (le nom DNS public)
+postgresql_tls_cn: psql.rudydavid.fr
+postgresql_tls_days: 3650
+
+# UID/GID de l'utilisateur postgres dans l'image officielle
+postgresql_uid: 999
+postgresql_gid: 999

@@ -1,0 +1,7 @@
+# {{ ansible_managed }}
+# TYPE     DATABASE  USER  ADDRESS  METHOD
+# Dans le conteneur (docker exec … psql) : socket local
+local      all       all            trust
+# Depuis le réseau (HAProxy, Internet) : TLS obligatoire + mot de passe
+hostssl    all       all   all      scram-sha-256
+hostnossl  all       all   all      reject

@@ -1,0 +1,31 @@
+# {{ ansible_managed }}
+name: adguard-home
+
+services:
+  adguard-home:
+    image: {{ adguard_home_image }}
+    container_name: adguard-home
+    hostname: adguard-home
+    restart: unless-stopped
+    environment:
+      TZ: "{{ common_timezone }}"
+    ports:
+      - "{{ adguard_home_dns_bind }}:53:53/tcp"
+      - "{{ adguard_home_dns_bind }}:53:53/udp"
+      - "{{ adguard_home_web_port }}:80/tcp"
+      - "127.0.0.1:{{ adguard_home_setup_port }}:3000/tcp"
+    volumes:
+      - {{ adguard_home_work_volume }}:/opt/adguardhome/work
+      - {{ adguard_home_conf_volume }}:/opt/adguardhome/conf
+    networks:
+      - {{ docker_shared_network }}
+
+volumes:
+  {{ adguard_home_work_volume }}:
+    name: {{ adguard_home_work_volume }}
+  {{ adguard_home_conf_volume }}:
+    name: {{ adguard_home_conf_volume }}
+
+networks:
+  {{ docker_shared_network }}:
+    external: true

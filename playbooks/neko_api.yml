@@ -1,0 +1,6 @@
+---
+- name: Neko API (comptes de l'app Neko + base)
+  hosts: prodesk
+  become: true
+  roles:
+    - neko_api

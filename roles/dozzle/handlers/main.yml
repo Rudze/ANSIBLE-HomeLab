@@ -1,0 +1,6 @@
+---
+- name: Restart dozzle
+  community.docker.docker_compose_v2:
+    project_src: "{{ dozzle_dir }}"
+    state: restarted
+  ignore_errors: "{{ ansible_check_mode }}"  # 1re installation en --check : le conteneur n'existe pas encore

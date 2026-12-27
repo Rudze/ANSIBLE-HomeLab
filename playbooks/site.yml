@@ -2,6 +2,30 @@
 - name: Base commune
   ansible.builtin.import_playbook: common.yml
 
+- name: Docker
+  ansible.builtin.import_playbook: docker.yml
+
+- name: Dozzle
+  ansible.builtin.import_playbook: dozzle.yml
+
+- name: PostgreSQL
+  ansible.builtin.import_playbook: postgresql.yml
+
+- name: Food Tracking
+  ansible.builtin.import_playbook: food_tracker.yml
+
+- name: AdGuard Home
+  ansible.builtin.import_playbook: adguard_home.yml
+
+- name: Uptime Kuma
+  ansible.builtin.import_playbook: uptime_kuma.yml
+
+- name: WishList
+  ansible.builtin.import_playbook: wishlist.yml
+
+- name: HAProxy
+  ansible.builtin.import_playbook: haproxy.yml
+
 - name: Minecraft
   ansible.builtin.import_playbook: minecraft.yml
 

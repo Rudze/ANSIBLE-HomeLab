@@ -1,0 +1,8 @@
+---
+# Les services permanents redémarrent seuls (restart: unless-stopped).
+# Les serveurs de jeu (restart: "no") restent arrêtés : relancez-les depuis Dozzle ou avec docker start.
+- name: Restart docker
+  ansible.builtin.systemd:
+    name: docker
+    state: restarted
+  ignore_errors: "{{ ansible_check_mode }}"  # 1re installation en --check : Docker n'est pas encore installé

@@ -1,0 +1,6 @@
+---
+- name: Food Tracking (app web + base)
+  hosts: food_tracker
+  become: true
+  roles:
+    - food_tracker

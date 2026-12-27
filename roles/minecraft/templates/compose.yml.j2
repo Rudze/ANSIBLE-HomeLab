@@ -1,0 +1,29 @@
+# {{ ansible_managed }}
+name: minecraft
+
+services:
+  minecraft:
+    image: {{ minecraft_image }}
+    container_name: minecraft
+    restart: "{{ 'unless-stopped' if minecraft_autostart else 'no' }}"
+    environment:
+      EULA: "{{ minecraft_eula | string | upper }}"
+      TYPE: NEOFORGE
+      VERSION: "{{ minecraft_version }}"
+      NEOFORGE_VERSION: "{{ minecraft_neoforge_version }}"
+      INIT_MEMORY: "{{ minecraft_xms }}"
+      MAX_MEMORY: "{{ minecraft_xmx }}"
+      TZ: "{{ common_timezone }}"
+      UID: "{{ minecraft_uid }}"
+      GID: "{{ minecraft_gid }}"
+    ports:
+      - "{{ minecraft_port }}:25565"
+    volumes:
+      - {{ minecraft_volume }}:/data
+    stdin_open: true
+    tty: true
+    stop_grace_period: 3m
+
+volumes:
+  {{ minecraft_volume }}:
+    name: {{ minecraft_volume }}

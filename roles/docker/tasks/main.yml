@@ -1,0 +1,74 @@
+---
+- name: Retirer les paquets Docker de Debian (conflit avec le dépôt officiel)
+  ansible.builtin.apt:
+    name:
+      - docker.io
+      - docker-compose
+      - docker-doc
+      - podman-docker
+    state: absent
+
+- name: Ajouter le dépôt officiel Docker
+  ansible.builtin.deb822_repository:
+    name: docker
+    types: deb
+    uris: "{{ docker_repo_url }}"
+    suites: "{{ ansible_facts['distribution_release'] }}"
+    components: stable
+    architectures: amd64
+    signed_by: "{{ docker_repo_url }}/gpg"
+
+- name: Installer Docker et Docker Compose
+  ansible.builtin.apt:
+    name: "{{ docker_packages }}"
+    state: present
+    update_cache: true
+  ignore_errors: "{{ ansible_check_mode }}"  # 1re installation en --check : le dépôt Docker n'est pas encore ajouté
+
+- name: Configurer le démon Docker (DNS des conteneurs, rotation des logs)
+  ansible.builtin.copy:
+    content: "{{ docker_daemon_config | to_nice_json }}\n"
+    dest: /etc/docker/daemon.json
+    owner: root
+    group: root
+    mode: "0644"
+  vars:
+    docker_daemon_config:
+      dns: "{{ docker_dns }}"
+      log-driver: json-file
+      log-opts:
+        max-size: "{{ docker_log_max_size }}"
+        max-file: "{{ docker_log_max_file | string }}"
+  notify: Restart docker
+
+- name: Démarrer Docker au boot
+  ansible.builtin.systemd:
+    name: docker
+    state: started
+    enabled: true
+  ignore_errors: "{{ ansible_check_mode }}"  # 1re installation en --check : Docker n'est pas encore installé
+
+- name: Autoriser des utilisateurs à utiliser Docker sans sudo
+  ansible.builtin.user:
+    name: "{{ item }}"
+    groups: docker
+    append: true
+  loop: "{{ docker_users }}"
+  ignore_errors: "{{ ansible_check_mode }}"  # 1re installation en --check : le groupe docker n'existe pas encore
+
+- name: Créer le dossier des applications
+  ansible.builtin.file:
+    path: "{{ homelab_apps_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+# Réseau partagé : HAProxy y joint les services qu'il expose (PostgreSQL…)
+- name: Créer le réseau Docker partagé
+  ansible.builtin.shell: >-
+    docker network inspect {{ docker_shared_network }} >/dev/null 2>&1
+    || { docker network create {{ docker_shared_network }} && echo created; }
+  register: docker_network
+  changed_when: "'created' in docker_network.stdout"
+  ignore_errors: "{{ ansible_check_mode }}"  # 1re installation en --check : Docker n'est pas encore installé

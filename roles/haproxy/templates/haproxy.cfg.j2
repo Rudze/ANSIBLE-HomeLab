@@ -1,0 +1,59 @@
+# {{ ansible_managed }}
+global
+    log stdout format raw local0
+
+defaults
+    mode tcp
+    log global
+    option tcplog
+    timeout connect 5s
+    timeout client 1h
+    timeout server 1h
+    timeout tunnel 1h
+
+# DNS interne de Docker : HAProxy démarre même si un service est arrêté
+resolvers docker
+    nameserver dns 127.0.0.11:53
+    hold valid 10s
+
+# ---------------------------------------------------------------------------
+# PostgreSQL (psql.rudydavid.fr) : le TLS est négocié de bout en bout avec PostgreSQL
+# ---------------------------------------------------------------------------
+frontend postgres_in
+    bind :{{ haproxy_postgres_port }}
+{% if haproxy_postgres_allowed_sources | length > 0 %}
+    tcp-request connection reject unless { src {{ haproxy_postgres_allowed_sources | join(' ') }} }
+{% endif %}
+    default_backend postgres
+
+backend postgres
+    server postgres {{ haproxy_postgres_backend }} check resolvers docker init-addr last,libc,none
+
+# ---------------------------------------------------------------------------
+# Sites web en HTTPS, aiguillés selon le nom de domaine (Cloudflare devant)
+# ---------------------------------------------------------------------------
+frontend https_in
+    mode http
+    option httplog
+    bind :{{ haproxy_https_port }} ssl crt /usr/local/etc/haproxy/certs/homelab.pem alpn h2,http/1.1
+{% if haproxy_https_allowed_sources | length > 0 %}
+    tcp-request connection reject unless { src -f /usr/local/etc/haproxy/https_allowed.lst }
+{% endif %}
+    option forwardfor
+    http-request set-header X-Forwarded-Proto https
+{% for site in haproxy_sites if site.enabled | default(true) %}
+    use_backend {{ site.name }} if { req.hdr(host),field(1,:) -i {{ site.host }} }
+{% endfor %}
+    default_backend not_found
+
+# Nom de domaine inconnu
+backend not_found
+    mode http
+    http-request return status 404 content-type text/plain string "Not found"
+
+{% for site in haproxy_sites if site.enabled | default(true) %}
+backend {{ site.name }}
+    mode http
+    server {{ site.name }} {{ site.backend }}{{ ' ssl verify none' if site.ssl | default(false) else '' }} check resolvers docker init-addr last,libc,none
+
+{% endfor %}

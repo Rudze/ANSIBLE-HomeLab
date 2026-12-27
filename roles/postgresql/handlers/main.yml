@@ -1,0 +1,6 @@
+---
+# Relit pg_hba.conf sans couper les connexions (le conteneur est recréé tout seul si compose.yml change)
+- name: Reload postgresql
+  ansible.builtin.command: docker exec -u postgres postgres psql -c "SELECT pg_reload_conf()"
+  changed_when: true
+  ignore_errors: "{{ ansible_check_mode }}"  # 1re installation en --check : le conteneur n'existe pas encore

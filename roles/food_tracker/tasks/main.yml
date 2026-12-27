@@ -1,0 +1,113 @@
+---
+# Ce rôle déploie l'app Food Tracking (dépôt WEB-FoodTraking) :
+# copie du code depuis le Mac, base PostgreSQL dédiée, image construite sur le serveur.
+
+- name: Créer les dossiers de Food Tracking
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "{{ item.mode }}"
+  loop:
+    - { path: "{{ food_tracker_dir }}", mode: "0755" }
+    - { path: "{{ food_tracker_dir }}/app", mode: "0755" }
+    - { path: "{{ food_tracker_dir }}/secrets", mode: "0700" }
+
+- name: Copier le code de l'app
+  ansible.builtin.copy:
+    src: "{{ food_tracker_src }}/{{ item }}"
+    dest: "{{ food_tracker_dir }}/app/"
+    owner: root
+    group: root
+    mode: preserve
+  loop:
+    - Dockerfile
+    - .dockerignore
+    - package.json
+    - server
+    - public
+  register: food_tracker_code
+
+# --- Base de données ---
+
+- name: Générer le mot de passe de la base (une seule fois)
+  ansible.builtin.shell: umask 077 && openssl rand -base64 48 | tr -dc 'A-Za-z0-9' | head -c 32 > secrets/db_password
+  args:
+    chdir: "{{ food_tracker_dir }}"
+    creates: "{{ food_tracker_dir }}/secrets/db_password"
+  ignore_errors: "{{ ansible_check_mode }}"
+
+- name: Lire le mot de passe de la base
+  ansible.builtin.slurp:
+    src: "{{ food_tracker_dir }}/secrets/db_password"
+  register: food_tracker_db_password_file
+  no_log: true
+  ignore_errors: "{{ ansible_check_mode }}"
+
+- name: Garder le mot de passe en mémoire
+  ansible.builtin.set_fact:
+    food_tracker_db_password: "{{ (food_tracker_db_password_file.content | default('') | b64decode | trim) or 'check-mode' }}"
+  no_log: true
+
+- name: Vérifier si le rôle et la base existent
+  ansible.builtin.command: >-
+    docker exec postgres psql -U postgres -tAc
+    "SELECT (SELECT count(*) FROM pg_roles WHERE rolname = '{{ food_tracker_db_user }}')
+         || ',' || (SELECT count(*) FROM pg_database WHERE datname = '{{ food_tracker_db_name }}')"
+  register: food_tracker_db_state
+  changed_when: false
+  check_mode: false
+
+- name: Créer le rôle PostgreSQL de l'app
+  ansible.builtin.command:
+    cmd: docker exec -i postgres psql -U postgres -v ON_ERROR_STOP=1 -v pw={{ food_tracker_db_password }}
+    stdin: "CREATE ROLE {{ food_tracker_db_user }} LOGIN PASSWORD :'pw';"
+  when: food_tracker_db_state.stdout.split(',')[0] == '0'
+  changed_when: true
+  no_log: true
+
+- name: Créer la base de l'app
+  ansible.builtin.command: >-
+    docker exec postgres psql -U postgres -v ON_ERROR_STOP=1
+    -c "CREATE DATABASE {{ food_tracker_db_name }} OWNER {{ food_tracker_db_user }}"
+  when: food_tracker_db_state.stdout.split(',')[1] == '0'
+  changed_when: true
+
+# --- Conteneur ---
+
+# Compte Open Food Facts (facultatif) pour y envoyer les aliments créés.
+# Fichier créé à la main sur le serveur, jamais dans le dépôt :
+#   {{ food_tracker_dir }}/secrets/off.env  (OFF_USER=... et OFF_PASSWORD=...)
+- name: Chercher le compte Open Food Facts
+  ansible.builtin.stat:
+    path: "{{ food_tracker_dir }}/secrets/off.env"
+  register: food_tracker_off_env
+
+- name: Déployer le fichier Compose et la configuration
+  ansible.builtin.template:
+    src: "{{ item.src }}"
+    dest: "{{ food_tracker_dir }}/{{ item.dest }}"
+    owner: root
+    group: root
+    mode: "{{ item.mode }}"
+  loop:
+    - { src: compose.yml.j2, dest: compose.yml, mode: "0644" }
+    - { src: env.j2, dest: .env, mode: "0600" }
+  register: food_tracker_config
+  no_log: true
+
+- name: Supprimer l'ancienne configuration nginx (page d'attente)
+  ansible.builtin.file:
+    path: "{{ food_tracker_dir }}/default.conf"
+    state: absent
+
+- name: Construire l'image et démarrer l'app
+  community.docker.docker_compose_v2:
+    project_src: "{{ food_tracker_dir }}"
+    state: present
+    build: "{{ 'always' if food_tracker_code is changed else 'policy' }}"
+    recreate: "{{ 'always' if food_tracker_config is changed else 'auto' }}"
+    remove_orphans: true
+    wait: true
+  ignore_errors: "{{ ansible_check_mode }}"  # 1re installation en --check : Docker n'est pas encore installé

@@ -1,0 +1,6 @@
+---
+- name: PostgreSQL (conteneur)
+  hosts: postgresql
+  become: true
+  roles:
+    - postgresql

@@ -1,0 +1,50 @@
+---
+# Dozzle : logs de tous les conteneurs en direct, et boutons démarrer / arrêter.
+
+- name: Créer les dossiers de Dozzle
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "{{ item.mode }}"
+  loop:
+    - { path: "{{ dozzle_dir }}", mode: "0755" }
+    - { path: "{{ dozzle_dir }}/data", mode: "0700" }
+    - { path: "{{ dozzle_dir }}/secrets", mode: "0700" }
+
+# Le mot de passe reste sur le serveur : il n'est jamais écrit dans le dépôt
+- name: Générer le mot de passe de connexion (une seule fois)
+  ansible.builtin.shell: umask 077 && openssl rand -base64 48 | tr -dc 'A-Za-z0-9' | head -c 24 > secrets/admin_password
+  args:
+    chdir: "{{ dozzle_dir }}"
+    creates: "{{ dozzle_dir }}/secrets/admin_password"
+  ignore_errors: "{{ ansible_check_mode }}"  # 1re installation en --check : openssl n'est peut-être pas installé
+
+# Pour changer le mot de passe : supprimer data/users.yml et secrets/admin_password, puis relancer
+- name: Créer le compte de connexion (une seule fois)
+  ansible.builtin.shell: >-
+    umask 077 &&
+    docker run --rm {{ dozzle_image }} generate {{ dozzle_admin_user }}
+    --name "{{ dozzle_admin_name }}" --password "$(cat secrets/admin_password)"
+    > data/users.yml.tmp && mv data/users.yml.tmp data/users.yml
+  args:
+    chdir: "{{ dozzle_dir }}"
+    creates: "{{ dozzle_dir }}/data/users.yml"
+  notify: Restart dozzle
+  ignore_errors: "{{ ansible_check_mode }}"  # 1re installation en --check : Docker n'est pas encore installé
+
+- name: Déployer le fichier Compose de Dozzle
+  ansible.builtin.template:
+    src: compose.yml.j2
+    dest: "{{ dozzle_dir }}/compose.yml"
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Démarrer Dozzle
+  community.docker.docker_compose_v2:
+    project_src: "{{ dozzle_dir }}"
+    state: present
+    pull: missing
+  ignore_errors: "{{ ansible_check_mode }}"  # 1re installation en --check : Docker n'est pas encore installé

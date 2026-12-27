@@ -1,0 +1,18 @@
+---
+neko_api_dir: "{{ homelab_apps_dir }}/neko-api"
+
+# Code de l'API sur le Mac (dossier server/ du dépôt APP-Neko) : copié sur le serveur puis construit en image Docker
+neko_api_src: "{{ lookup('env', 'HOME') }}/Documents/Développements/Apps/APP-Neko/server"
+neko_api_image: homelab/neko-api
+neko_api_port: 3100
+
+# Nom de domaine public (DNS Cloudflare proxifié, servi par HAProxy)
+neko_api_host: neko.rudydavid.fr
+
+# Base PostgreSQL (conteneur postgres). Mot de passe généré sur le serveur :
+# {{ neko_api_dir }}/secrets/db_password (jamais dans le dépôt)
+neko_api_db_name: neko
+neko_api_db_user: neko
+
+# false pour fermer les inscriptions
+neko_api_allow_signup: true
